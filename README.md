@@ -5,47 +5,41 @@ too": the notebooks, and everything that runs them.
 
 ## What you will learn
 
-In one hour you fine-tune a small open model (Qwen3-4B-Instruct-2507) to answer a bank's phone line, and
-measure it against a frontier model (Claude Haiku 5.5 on Amazon Bedrock).
+You fine-tune a small open model (Qwen3-4B-Instruct-2507) to answer a simulated bank's phone line, and beat a
+frontier model (Claude Haiku 5.5 on Amazon Bedrock) at it.
 
-- **Score the outcome, not the conversation.** Every call is checked against the bank's records and the
-  caller's hidden profile. A dashboard that counts requests carried out rewards an agent that does whatever it is
-  asked.
-- **In supervised fine-tuning, the labels decide.** You train a LoRA adapter on the bank's logged calls, either
-  copied as the old agent said them or relabelled by the bank's rule book, and test both on misheard transfers.
-  At scale, a frontier model labels offline and only the labels two labellers agree on are kept.
-- **Fix each failure at the cheapest level that works.** The ladder runs from the prompt, through tool
-  descriptions, tool replies, fixed steps and code checks, to SFT, RL and a bigger model. The test: tell the model at
-  the moment it decides. If it obeys, it was missing information; if it ignores you, it is a habit from the data,
-  and the fix is training.
-- **A coverage patch fixes one break and can cause another.** A short continued training run on callers who give
-  details early, start over or ask why stops the model inventing values. You compare a narrow patch with a mixed
-  one, seed by seed, on a caller nobody trained on.
-- **Learn from outcomes, then decide on cost.** A simple form of RL (rejection sampling: keep the practice calls the
-  bank scored as right and train on the model's own turns) teaches a behaviour no example showed. The hour ends with
-  the cost of each correctly served caller at your traffic, the small model on GPUs against Haiku at list price.
+- **Measure the outcome.** Score each call against the bank's records, not by how it sounded.
+- **Labels decide SFT.** Train a LoRA adapter on logged calls copied as they are, and on the same calls relabelled
+  by a rule book, then compare them.
+- **Fix it at the cheapest level.** Prompt, tool reply, code check, training on examples, RL, a bigger model: if the
+  model obeys an instruction given at the moment it decides, no training is needed.
+- **Patch with care.** Extra training on hard cases fixes them, and can break other calls unless ordinary calls are
+  mixed in.
+- **Train on outcomes, then price it.** RL by rejection sampling (train on the model's own calls the bank scored as
+  right), then the cost per correctly served caller against Haiku.
 
-## The task and the models
+## The models
 
-A scripted caller phones a simulated bank. The agent, the model on the phone, verifies the caller and uses the
-bank's tools (`verify_caller`, `transfer_money` and others) on made-up accounts. Three numbers all hour: callers
-served correctly, wrong changes and hang-ups.
-
-The notebooks compare these adapters, all LoRA on the same base model, by the short names the stored results use:
+Most simulated callers give their details when asked. **Habit callers** act like real people: they give details
+early, start over, or ask why. On them, a model trained only on ordinary calls starts inventing values.
 
 ```mermaid
-flowchart LR
-    base[Qwen3-4B-Instruct-2507] -->|SFT on logged calls, copied| live[copy: the bank's live model]
-    base -->|SFT on logged calls, relabelled| R[R: relabelled]
-    R -->|patch: habit callers only| narrow[narrow patch]
-    R -->|patch: habit and ordinary callers| mixed[mixed patch]
-    base -->|SFT, relabelled, half from habit callers| RH[RH]
-    RH -->|RL on the simulator| final[RH + RL: final model]
-    final -.->|compared with| haiku[Claude Haiku 5.5 on Bedrock]
+flowchart TD
+    base[Qwen3-4B] --> copy[Copy: SFT on logged calls as they are]
+    base --> R[R: SFT on logged calls, relabelled]
+    base --> RH[RH: like R, half the calls from habit callers]
+    R --> patches[Narrow or mixed patch: R trained a little more]
+    RH --> final[RH + RL: the final model]
 ```
 
-Run 1 trains your own copy or relabel adapter, and run 2 your own narrow or mixed patch. Where your run is not ready,
-the organisers' stored run of the same recipe stands in, and the cell says so.
+- **Copy** learns the old agent's mistakes. **R** learns the rule book's answers.
+- **RH** puts habit callers in the training data from the start.
+- **A patch** adds them afterwards to R: **narrow** trains on 150 habit-caller turns only, **mixed** on those plus
+  150 ordinary turns. Narrow can trade one failure for another; mixed holds the rest steady.
+- **RH + RL** is RH trained further on its own successful calls. It serves more callers than Haiku.
+
+Run 1 trains your copy or R adapter, run 2 your narrow or mixed patch (by table number). If yours is not ready, the
+organisers' stored run stands in and the cell says so.
 
 ## Today (AWS SageMaker HyperPod)
 
